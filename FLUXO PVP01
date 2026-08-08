@@ -1,0 +1,282 @@
+-- ⚡ Fluxo PVP Advanced [ULTIMATE EDITION - CRÉDITOS EXCLUSIVOS] | By f4tality_1v4 ⚡
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+local Window = Rayfield:CreateWindow({
+   Name = "🎯 Fluxo PVP - ULTIMATE ALL-IN-ONE 🎯",
+   LoadingTitle = "⚡ Carregando Sistemas de Combate... ⚡",
+   LoadingSubtitle = "🔥 Desenvolvido por f4tality_1v4 🔥",
+   ConfigurationSaving = { Enabled = false, FolderName = nil, FileName = "FluxoPVPConfig" },
+   Discord = { Enabled = false, Invite = "noinvite", RememberJoins = true },
+   KeySystem = false,
+})
+
+-- Serviços essenciais
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local UserInputService = game:GetService("UserInputService")
+
+-- Configurações Globais / Variáveis de Controle
+local Config = {
+    AimFOVEnabled = false,
+    FOVRadius = 120,
+    AimbotEnabled = false,
+    WallCheck = true,
+    Smoothing = 0.3,
+    TeamCheck = true,
+    HitboxEnabled = false,
+    HitboxSize = 12,
+    ESPBoxEnabled = false,
+    WalkSpeedEnabled = false,
+    WalkSpeedValue = 20,
+    InfiniteJump = false,
+    Noclip = false,
+    GodMode = false,
+    KillAura = false,
+    KillAuraRange = 25
+}
+
+-- ⭕ Criação do Círculo do AimFOV (FIXO NO MEIO DA TELA)
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Visible = false
+FOVCircle.Transparency = 0.7
+FOVCircle.Thickness = 1.5
+FOVCircle.Color = Color3.fromRGB(0, 255, 255)
+FOVCircle.NumSides = 64
+FOVCircle.Filled = false
+
+RunService.RenderStepped:Connect(function()
+    local ViewportSize = Camera.ViewportSize
+    FOVCircle.Position = Vector2.new(ViewportSize.X / 2, ViewportSize.Y / 2)
+    FOVCircle.Radius = Config.FOVRadius
+    FOVCircle.Visible = Config.AimFOVEnabled
+end)
+
+-- 🔍 Função Focada na Cabeça + Verificação Estrita de Time e Vivos
+local function GetClosestPlayerInFOV()
+    local ClosestPlayer = nil
+    local ShortestDistance = Config.FOVRadius
+    local ViewportSize = Camera.ViewportSize
+    local ScreenCenter = Vector2.new(ViewportSize.X / 2, ViewportSize.Y / 2)
+
+    for _, v in pairs(Players:GetPlayers()) do
+        if v ~= LocalPlayer and v.Character then
+            local humanoid = v.Character:FindFirstChildOfClass("Humanoid")
+            local head = v.Character:FindFirstChild("Head")
+            
+            if humanoid and head and humanoid.Health > 0 then
+                local isEnemy = true
+                if Config.TeamCheck then
+                    if v.Team and LocalPlayer.Team and v.Team == LocalPlayer.Team then
+                        isEnemy = false
+                    end
+                end
+
+                if isEnemy then
+                    local screenPos, onScreen = Camera:WorldToScreenPoint(head.Position)
+                    if onScreen then
+                        local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - ScreenCenter).Magnitude
+                        if screenDist < ShortestDistance then
+                            if Config.WallCheck then
+                                local ray = Ray.new(Camera.CFrame.Position, (head.Position - Camera.CFrame.Position).Unit * 1000)
+                                local hit = workspace:FindPartOnRay(ray, LocalPlayer.Character)
+                                if hit and hit:IsDescendantOf(v.Character) then
+                                    ClosestPlayer = v
+                                    ShortestDistance = screenDist
+                                end
+                            else
+                                ClosestPlayer = v
+                                ShortestDistance = screenDist
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return ClosestPlayer
+end
+
+-- =========================================================================
+-- 🎯 ABAS DA INTERFACE
+-- =========================================================================
+local AimTab = Window:CreateTab("🎯 Aimbot & AimFOV", 11385220672)
+
+AimTab:CreateSection("⭕ Configurações do AimFOV Fixo")
+AimTab:CreateToggle({Name = "⭕ Ativar Círculo AimFOV no Meio da Tela", CurrentValue = false, Callback = function(V) Config.AimFOVEnabled = V end})
+AimTab:CreateSlider({Name = "📏 Raio do AimFOV", Range = {20, 500}, Increment = 5, CurrentValue = 120, Callback = function(V) Config.FOVRadius = V end})
+
+AimTab:CreateSection("🎯 Aimbot / AimLock Avançado")
+AimTab:CreateToggle({Name = "🎯 Ativar Aimbot (Gruda na Cabeça - Inimigos Only)", CurrentValue = false, Callback = function(V) Config.AimbotEnabled = V end})
+AimTab:CreateToggle({Name = "🧱 WallCheck", CurrentValue = true, Callback = function(V) Config.WallCheck = V end})
+AimTab:CreateToggle({Name = "🛡️ Team Check (Ignora seu time)", CurrentValue = true, Callback = function(V) Config.TeamCheck = V end})
+AimTab:CreateSlider({Name = "⚡ Suavização (1 = Instantâneo)", Range = {0.05, 1}, Increment = 0.05, CurrentValue = 0.3, Callback = function(V) Config.Smoothing = V end})
+
+local CombatTab = Window:CreateTab("⚔️ Combat & Hitbox", 4483362458)
+CombatTab:CreateSection("📦 Hitbox Expander (Inimigos Only)")
+CombatTab:CreateToggle({
+    Name = "📦 Ativar Hitbox (Inimigos Only)", 
+    CurrentValue = false, 
+    Callback = function(V) 
+        Config.HitboxEnabled = V 
+        if not V then
+            for _, v in pairs(Players:GetPlayers()) do
+                if v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
+                    v.Character.HumanoidRootPart.Size = Vector3.new(2, 2, 1)
+                    v.Character.HumanoidRootPart.Transparency = 1
+                    v.Character.HumanoidRootPart.CanCollide = true
+                end
+            end
+        end
+    end
+})
+CombatTab:CreateSlider({Name = "📏 Tamanho do Hitbox", Range = {2, 50}, Increment = 1, CurrentValue = 12, Callback = function(V) Config.HitboxSize = V end})
+
+local VisualTab = Window:CreateTab("👁️ Visual & ESP", 6023426915)
+VisualTab:CreateSection("📦 ESP Player")
+VisualTab:CreateToggle({
+    Name = "👁️ Ativar ESP Highlights", 
+    CurrentValue = false, 
+    Callback = function(V) 
+        Config.ESPBoxEnabled = V 
+        if not V then
+            for _, v in pairs(Players:GetPlayers()) do
+                if v.Character and v.Character:FindFirstChild("PVP_Highlight") then
+                    v.Character.PVP_Highlight:Destroy()
+                end
+            end
+        end
+    end
+})
+
+local PlayerTab = Window:CreateTab("🚀 Player Mods", 4483362458)
+PlayerTab:CreateSection("🏃 Movimentação & Defesa")
+PlayerTab:CreateToggle({Name = "🚀 Ativar WalkSpeed", CurrentValue = false, Callback = function(V) Config.WalkSpeedEnabled = V end})
+PlayerTab:CreateSlider({Name = "⚡ Velocidade", Range = {16, 200}, Increment = 1, CurrentValue = 20, Callback = function(V) Config.WalkSpeedValue = V end})
+PlayerTab:CreateToggle({Name = "🦅 Infinite Jump", CurrentValue = false, Callback = function(V) Config.InfiniteJump = V end})
+PlayerTab:CreateToggle({Name = "👻 Noclip", CurrentValue = false, Callback = function(V) Config.Noclip = V end})
+PlayerTab:CreateToggle({Name = "🛡️ God Mode", CurrentValue = false, Callback = function(V) Config.GodMode = V end})
+
+-- 👑 ABA DE CRÉDITOS EXCLUSIVA
+local CreditsTab = Window:CreateTab("👑 Créditos & História", 7072718366)
+
+CreditsTab:CreateSection("🔥 Criador & Desenvolvedor")
+CreditsTab:CreateParagraph({
+    Title = "Criado por f4tality_1v4", 
+    Content = "Este projeto não é apenas um script comum; ele carrega a dedicação, os testes constantes, a resiliência diante de cada erro e a visão de quem corre atrás para fazer a engenharia de cada linha funcionar perfeitamente."
+})
+
+CreditsTab:CreateSection("💡 Esforço & Dedicação")
+CreditsTab:CreateParagraph({
+    Title = "Superação de Desafios", 
+    Content = "Cada correção de hitbox, ajuste de aimbot e refinamento de lógica mobile passou por horas de estudo, testes rigorosos e busca incansável pela excelência. O verdadeiro programador se molda na persistência de transformar uma ideia complexa em pura performance."
+})
+
+CreditsTab:CreateSection("🚀 Visão do Projeto")
+CreditsTab:CreateParagraph({
+    Title = "Fluxo PVP Ultimate Edition", 
+    Content = "Feito para dominar, otimizado para superar barreiras e construído com paixão pelo universo da programação e dos games. O topo pertence a quem não desiste."
+})
+
+-- =========================================================================
+-- ⚙️ LOOP PRINCIPAL DE PROCESSAMENTO
+-- =========================================================================
+RunService.RenderStepped:Connect(function()
+    pcall(function()
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+
+        -- 1. Aimbot Direto na Cabeça (Ignora o Hitbox)
+        if Config.AimbotEnabled then
+            local target = GetClosestPlayerInFOV()
+            if target and target.Character then
+                local headPart = target.Character:FindFirstChild("Head")
+                if headPart then
+                    local targetPos = headPart.Position
+                    local currentCamCF = Camera.CFrame
+                    local targetCamCF = CFrame.new(currentCamCF.Position, targetPos)
+                    
+                    if Config.Smoothing >= 1 then
+                        Camera.CFrame = targetCamCF
+                    else
+                        Camera.CFrame = currentCamCF:Lerp(targetCamCF, Config.Smoothing)
+                    end
+                end
+            end
+        end
+
+        -- 2. Hitbox Expander & ESP
+        for _, v in pairs(Players:GetPlayers()) do
+            if v ~= LocalPlayer and v.Character and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChildOfClass("Humanoid") then
+                local enemyHum = v.Character:FindFirstChildOfClass("Humanoid")
+                local enemyRoot = v.Character.HumanoidRootPart
+                
+                local isEnemy = true
+                if Config.TeamCheck and v.Team and LocalPlayer.Team and v.Team == LocalPlayer.Team then
+                    isEnemy = false
+                end
+
+                if Config.HitboxEnabled and isEnemy and enemyHum.Health > 0 then
+                    enemyRoot.Size = Vector3.new(Config.HitboxSize, Config.HitboxSize, Config.HitboxSize)
+                    enemyRoot.Transparency = 0.8
+                    enemyRoot.CanCollide = false
+                else
+                    enemyRoot.Size = Vector3.new(2, 2, 1)
+                    enemyRoot.Transparency = 1
+                    enemyRoot.CanCollide = true
+                end
+
+                if Config.ESPBoxEnabled and isEnemy and enemyHum.Health > 0 then
+                    if not v.Character:FindFirstChild("PVP_Highlight") then
+                        local hl = Instance.new("Highlight")
+                        hl.Name = "PVP_Highlight"
+                        hl.Adornee = v.Character
+                        hl.FillColor = Color3.fromRGB(255, 0, 0)
+                        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                        hl.Parent = v.Character
+                    end
+                else
+                    if v.Character:FindFirstChild("PVP_Highlight") then
+                        v.Character.PVP_Highlight:Destroy()
+                    end
+                end
+            end
+        end
+
+        -- 3. Player Mods
+        if Config.WalkSpeedEnabled and humanoid then
+            humanoid.WalkSpeed = Config.WalkSpeedValue
+        end
+
+        if Config.GodMode and humanoid then
+            humanoid.MaxHealth = 999999
+            humanoid.Health = 999999
+        end
+
+        if Config.Noclip and character then
+            for _, part in pairs(character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end)
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    pcall(function()
+        if Config.InfiniteJump then
+            local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                humanoid:ChangeState(Enum.HumanoidState.Jumping)
+            end
+        end
+    end)
+end)
+
+Rayfield:Notify({
+   Title = "🎯 Fluxo PVP Ultimate",
+   Content = "✅ Carregado com Sucesso! Confira a aba de Créditos.",
+   Duration = 5,
+})
